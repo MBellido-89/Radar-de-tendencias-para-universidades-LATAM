@@ -77,3 +77,5 @@ Búsqueda (Tavily)  →  Filtro y análisis (Claude)  →  Briefing (Notion)
 ## Contacto
 
 Miluska Bellido. Estrategia de aprendizaje y analítica del aprendizaje.
+
+[LinkedIn](https://www.linkedin.com/in/miluska-bellido/)
