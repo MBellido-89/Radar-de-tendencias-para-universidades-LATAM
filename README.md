@@ -1,82 +1,79 @@
-# Radar-de-tendencias-para-universidades-LATAM
-Sistema automático de inteligencia de tendencias para educación superior LATAM
-Automatiza un pequeño pipeline de *futuring*:
+# Radar de tendencias para educación superior y aprendizaje en LATAM
 
-1. **Busca** señales con la API de **Tavily** (3 consultas específicas).
-2. **Analiza** los resultados con **Claude** (`claude-sonnet-4-6`): filtra lo
-   mainstream, clasifica por horizonte **H1 / H2 / H3** y genera un briefing
-   con **máximo 5 señales** rankeadas del 1 al 10.
-3. **Publica** el briefing como una nueva página en **Notion**, bajo la página
-   padre que indiques.
+Sistema automatizado que cada semana busca señales sobre aprendizaje, empleabilidad e IA en educación, las filtra y prioriza con IA, y publica un briefing listo para tomar decisiones.
 
-Cada señal del briefing incluye: `SEÑAL`, `SCORE`, `HORIZONTE`,
-`QUÉ ESTÁ PASANDO`, `POR QUÉ ME IMPORTA`, `PREGUNTA ESTRATÉGICA` y `FUENTES`.
+Lo diseñé y construí yo, sin equipo dedicado y con herramientas gratuitas o de bajo costo.
+
+> Este repositorio es una presentación del proyecto. El código fuente es privado.
 
 ---
 
-## Requisitos
+## El problema
 
-- Python 3.10 o superior
-- Cuentas: Tavily, Claude, Notion
+Quien toma decisiones en educación recibe demasiada información y poca señal. Las noticias sobre IA y aprendizaje se repiten, llegan tarde a LATAM o no tienen datos detrás. Revisar todo a mano cada semana no es sostenible para una persona ni para un equipo pequeño.
 
-## Instalación
+Necesitaba un sistema que:
+- separe lo que es una señal real de lo que es ruido,
+- la conecte con decisiones concretas, y
+- funcione solo, sin que yo tenga que acordarme de correrlo.
 
-```bash
-# 1. (Opcional pero recomendado) crear un entorno virtual
-python3 -m venv .venv
-source .venv/bin/activate
+## Qué hace
 
-# 2. Instalar dependencias
-pip install anthropic requests python-dotenv
+Cada lunes por la mañana aparece en Notion un briefing con las señales de la semana, organizadas por carril temático. Cada señal trae:
+
+- **Score de 1 a 10** según impacto, capacidad de acción y evidencia de demanda.
+- **Horizonte:** H1 (menos de 6 meses), H2 (6 a 18 meses) o H3 (18 meses a 3 años).
+- **Tipo:** Oportunidad, Amenaza o Vigilancia.
+- **Geografía:** LATAM, con prioridad en Perú, o señal adelantada de otra región que puede llegar a la región.
+- **Una acción concreta:** qué hacer, quién y para cuándo.
+- **Fuente verificable.** Si una señal no tiene fuente, se descarta.
+
+Las señales descartadas quedan en una sección aparte al final, para revisar el criterio y afinar el sistema.
+
+## Carriles que monitorea
+
+1. **Desarrollo profesional y empleabilidad:** brechas que sienten los profesionales, qué pagan para cerrarlas y qué hacen las empresas (reskilling, contratación por habilidades).
+2. **IA, analítica y educación a distancia** en universidades, institutos y áreas de L&D corporativo.
+3. **Inversión en startups educativas:** rondas, adquisiciones, cierres y pivotes.
+4. **Rol docente e IA:** qué tareas cambian, dónde hay resistencia y qué brechas faltan cerrar.
+5. **Personalización del aprendizaje con IA**, exigiendo evidencia de resultados.
+
+## Cómo funciona
+
+```
+Búsqueda (Tavily)  →  Filtro y análisis (Claude)  →  Briefing (Notion)
+         ↑                                                   │
+   GitHub Actions (cada lunes)              Historial de señales (Notion)
 ```
 
-## Configuración
+1. **Búsqueda:** consultas separadas por carril con la API de Tavily. Filtro redes sociales y limito los resultados por búsqueda para controlar el costo.
+2. **Filtro y decisión:** Claude aplica un protocolo de pasos: asignar a un carril, descartar lo mainstream o sin datos, exigir al menos un indicador concreto (lanzamiento, inversión, regulación o cifras de adopción), agrupar patrones, asignar horizonte, puntuar y clasificar. Las cifras se verifican en código contra el texto de la fuente.
+3. **Publicación:** el script arma el briefing y lo publica como página de Notion.
+4. **Historial:** las señales se guardan en una base de datos de Notion con columnas para mis correcciones (score, tipo y horizonte final, estado de la acción). Sirve para ver tendencias en el tiempo y evitar repetir señales de semanas anteriores.
 
-```bash
-# Copia la plantilla y completa tus claves
-cp .env.example .env
-```
+## Stack
 
-Edita `.env`:
+| Componente | Herramienta |
+|---|---|
+| Búsqueda web | Tavily API (plan gratuito) |
+| Análisis y redacción | Claude API (Anthropic) |
+| Automatización | GitHub Actions (cron semanal) |
+| Publicación e historial | Notion API |
+| Lenguaje | Python |
 
-| Variable            | Dónde obtenerla                                                        |
-| ------------------- | ---------------------------------------------------------------------- |
-| `TAVILY_API_KEY`    | https://app.tavily.com → *API Keys* (comienza con `tvly-`)             |
-| `ANTHROPIC_API_KEY` | https://console.anthropic.com → *API Keys* (comienza con `sk-ant-`)    |
-| `NOTION_TOKEN`      | https://www.notion.so/my-integrations → *New integration* (`secret_…`) |
-| `NOTION_PAGE_ID`    | Los 32 caracteres del ID en la URL de la página padre                  |
+## Decisiones de diseño
 
-### Dar acceso a Notion (paso clave)
+- **Un carril, una configuración.** Cada tema tiene sus propias consultas y criterios. Cuando mezclé temas en un solo briefing, el scoring dejó de ser comparable.
+- **Evidencia antes que volumen.** Prefiero 3 señales con fuente y dato a 10 titulares. La regla de "sin fuente verificable, se descarta" está en el prompt y en el código.
+- **La decisión final es humana.** El sistema propone; yo corrijo en el historial, y esas correcciones sirven para ajustar los criterios.
+- **Costo bajo.** Elegí herramientas con plan gratuito y ajusté el volumen de búsqueda para que cada corrida sea barata.
 
-La integración solo puede escribir en páginas que le hayas compartido:
+## Evolución
 
-1. Abre la **página padre** en Notion.
-2. Menú `•••` (arriba a la derecha) → **Connections / Conexiones** → añade tu
-   integración.
-3. Copia el ID de la página desde su URL. Por ejemplo, en
-   `https://www.notion.so/Mi-Radar-8a1b2c3d4e5f6071829304a5b6c7d8e9`
-   el `NOTION_PAGE_ID` es `8a1b2c3d4e5f6071829304a5b6c7d8e9`.
+- **v1:** radar con 3 temas para monitorear prioridades estratégicas de una institución de educación superior: IA en programas académicos, credenciales alternativas y expansión regional.
+- **v2:** 5 carriles orientados a tres usos: una startup de desarrollo de carrera, consultoría en estrategia de aprendizaje y contenido para LinkedIn. Agregué el historial de señales, la sección de descartadas y la verificación de cifras.
+- **Próximo paso:** estoy rediseñando el sistema para mejorar la calidad de las fuentes y la forma de presentar el briefing.
 
-## Uso
+## Contacto
 
-```bash
-python tendencias.py
-```
-
-La salida en consola muestra el progreso de cada paso, imprime el briefing
-generado y, al final, la URL de la página creada en Notion.
-
-## Notas
-
-- El modelo usado es `claude-sonnet-4-6` con *adaptive thinking* activado.
-- Notion limita cada bloque de texto a 2000 caracteres y a 100 bloques por
-  creación de página; el script trocea y recorta automáticamente.
-- Si falta alguna variable en `.env`, el script indica cuáles y se detiene.
-
-## Automatización (opcional)
-
-Para ejecutarlo, por ejemplo, cada lunes a las 8:00 con `cron`:
-
-```cron
-0 8 * * 1 cd /ruta/al/proyecto && /ruta/al/.venv/bin/python tendencias.py >> tendencias.log 2>&1
-```
+Miluska Bellido. Estrategia de aprendizaje y analítica del aprendizaje.
